@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Kütüphane Uygulaması</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #fff0f5;         
+      --panel: #ffe4ec;     
+      --text: #333;
+      --border: #f3c9d4;
+      --btn: #ffb6c1;
+      --btn-hover: #ff9aae;
+      --danger: #ff6b81;
+    }
+    *{box-sizing:border-box;}
+    body {
+      margin:0; font-family: 'Segoe UI', sans-serif;
+      background:var(--bg); color:var(--text);
+      display:flex; flex-direction:column; min-height:100vh;
+    }
+    header {
+      padding:16px; text-align:center; background:var(--panel);
+      border-bottom:1px solid var(--border);
+    }
+    header h1 { margin:0; font-size:24px; }
+    main {
+      flex:1;
+      display:grid; grid-template-columns:280px 1fr;
+      gap:16px; padding:16px;
+    }
+    .card {
+      background:#fff; border:1px solid var(--border);
+      border-radius:12px; padding:16px;
+      margin-bottom:16px;
+    }
+    input, button {
+      padding:8px 10px; border-radius:8px; border:1px solid var(--border);
+      font-size:14px;
+    }
+    button {
+      background:var(--btn); border:none; cursor:pointer;
+    }
+    button:hover { background:var(--btn-hover); }
+    .danger { background:var(--danger); color:white; }
+    .danger:hover { opacity:.85; }
+    table {
+      width:100%; border-collapse:collapse; margin-top:10px;
+    }
+    th, td {
+      border:1px solid var(--border); padding:8px; text-align:left;
+    }
+    th { background:var(--panel); }
+    footer {
+      text-align:center; padding:10px; font-size:12px; color:#666;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1> Kütüphane Yönetim Sistemi</h1>
+  </header>
+
+  <main>
+    
+    <aside>
+      <div class="card">
+        <h3>ISBN ile Kitap Ekle</h3>
+        <form id="isbnForm">
+          <input id="isbnInput" placeholder="ISBN" style="width:100%;margin-bottom:8px;" />
+          <button type="submit" style="width:100%;">ISBN ile Ekle</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>Manuel Kitap Ekle</h3>
+        <form id="manualForm">
+          <input id="titleInput" placeholder="Başlık" style="width:100%;margin-bottom:6px;" />
+          <input id="authorInput" placeholder="Yazar" style="width:100%;margin-bottom:6px;" />
+          <input id="isbnManualInput" placeholder="ISBN" style="width:100%;margin-bottom:6px;" />
+          <button type="submit" style="width:100%;">Ekle</button>
+        </form>
+      </div>
+    </aside>
+
+  
+    <section>
+      <div class="card">
+        <h3>Kitap Ara (ISBN)</h3>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <input id="searchInput" placeholder="ISBN girin" style="flex:1;" />
+          <button id="searchBtn">Ara</button>
+          <button id="showAllBtn">Tümünü Göster</button>
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>Başlık</th><th>Yazar</th><th>ISBN</th><th>İşlem</th></tr>
+          </thead>
+          <tbody id="bookTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Powered by OpenLibrary API
+  </footer>
+
+  <script>
+    const API_BASE = "/api";
+    let allBooks = [];
+
+    async function loadBooks(){
+      try {
+        const res = await fetch(`${API_BASE}/books`);
+        if(res.ok) {
+          allBooks = await res.json();
+          display(allBooks);
+        } else {
+          console.error("Kitaplar yüklenemedi:", res.status);
+        }
+      } catch(e) {
+        console.error("Bağlantı hatası:", e);
+      }
+    }
+
+    function display(list){
+      const tb = document.getElementById("bookTable");
+      tb.innerHTML = "";
+      if(list.length === 0) {
+        tb.innerHTML = '<tr><td colspan="4" style="text-align:center;">Henüz kitap eklenmemiş</td></tr>';
+        return;
+      }
+      list.forEach(b=>{
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${b.title||""}</td>
+          <td>${b.author||""}</td>
+          <td>${b.isbn||""}</td>
+          <td><button class="danger" onclick="deleteBook('${b.isbn}')">Sil</button></td>
+        `;
+        tb.appendChild(tr);
+      });
+    }
+
+    async function deleteBook(isbn){
+      try {
+        const res = await fetch(`${API_BASE}/books/${isbn}`, {method:"DELETE"});
+        if(res.ok) {
+          loadBooks();
+        } else {
+          alert("Kitap silinemedi");
+        }
+      } catch(e) {
+        alert("Hata oluştu");
+      }
+    }
+
+    document.getElementById("isbnForm").addEventListener("submit", async e=>{
+      e.preventDefault();
+      const isbn = document.getElementById("isbnInput").value.trim();
+      if(!isbn) return;
+      
+      try {
+        const res = await fetch(`${API_BASE}/books`, {
+          method:"POST", 
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({isbn})
+        });
+        
+        if(res.ok) {
+          document.getElementById("isbnInput").value="";
+          loadBooks();
+        } else {
+          const error = await res.json();
+          alert(error.detail || "Kitap eklenemedi");
+        }
+      } catch(e) {
+        alert("Bağlantı hatası");
+      }
+    });
+
+    document.getElementById("manualForm").addEventListener("submit", async e=>{
+      e.preventDefault();
+      const title = document.getElementById("titleInput").value.trim();
+      const author = document.getElementById("authorInput").value.trim();
+      const isbn = document.getElementById("isbnManualInput").value.trim();
+      if(!title||!author||!isbn) return;
+      
+      try {
+        const res = await fetch(`${API_BASE}/books/manual`, {
+          method:"POST", 
+          headers:{"Content-Type":"application/json"},
+          body: JSON.stringify({title,author,isbn})
+        });
+        
+        if(res.ok) {
+          document.getElementById("titleInput").value="";
+          document.getElementById("authorInput").value="";
+          document.getElementById("isbnManualInput").value="";
+          loadBooks();
+        } else {
+          const error = await res.json();
+          alert(error.detail || "Kitap eklenemedi");
+        }
+      } catch(e) {
+        alert("Bağlantı hatası");
+      }
+    });
+
+    document.getElementById("searchBtn").addEventListener("click", async ()=>{
+      const term = document.getElementById("searchInput").value.trim();
+      if(!term) return display(allBooks);
+      
+      try {
+        const res = await fetch(`${API_BASE}/books/${term}`);
+        if(res.ok) {
+          const book = await res.json();
+          display([book]);
+        } else {
+          display([]);
+          alert("Kitap bulunamadı");
+        }
+      } catch(e) {
+        display([]);
+        alert("Arama hatası");
+      }
+    });
+
+    document.getElementById("showAllBtn").addEventListener("click",()=>{
+      document.getElementById("searchInput").value="";
+      display(allBooks);
+    });
+
+   
+    loadBooks();
+  </script>
+</body>
+</html>
